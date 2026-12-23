@@ -1,0 +1,40 @@
+From 60e97bb0459b7a85a6866d10d235950e94e59080 Mon Sep 17 00:00:00 2001
+From: Josef Schlehofer <pepe.schlehofer@gmail.com>
+Date: Wed, 23 Dec 2026 11:58:00 +0100
+Subject: [PATCH] configure: check atomic operations on a 64-bit time_t
+
+Since commit fe47ecb5504a ("Fix time for 32bit systems again") the
+Makefile builds with _TIME_BITS=64, but the check for atomic operations
+on time_t does not. Where time_t is 32-bit by default and 64-bit atomic
+operations are missing, as on 32-bit MIPS with glibc, the check passes
+and the link fails:
+
+  undefined reference to `__sync_fetch_and_add_8'
+
+Set the same macros as the time_t format checks, so the build uses the
+mutex there.
+
+Upstream: https://github.com/tvheadend/tvheadend/pull/2553
+Signed-off-by: Josef Schlehofer <pepe.schlehofer@gmail.com>
+---
+ configure | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/configure b/configure
+index 38cc76c9b..7b0fe78e4 100755
+--- a/configure
++++ b/configure
+@@ -243,7 +243,9 @@ uint64_t test(uint64_t *ptr){
+ return __sync_fetch_and_add(ptr, 1);
+ }'
+ 
+-check_cc_snippet atomic_time_t '#include <stdint.h>
++check_cc_snippet atomic_time_t '#define _FILE_OFFSET_BITS 64
++#define _TIME_BITS 64
++#include <stdint.h>
+ #include <time.h>
+ uint64_t test(time_t *ptr){
+ return __sync_fetch_and_add(ptr, 1);
+-- 
+2.54.0 (Apple Git-157)
+
